@@ -1,0 +1,11 @@
+node_modules/
+downloads/
+*.log
+.DS_Store
+jobs.json
+jobs.db
+.env
+.env.local
+.vscode/
+*.swp
+*.swo

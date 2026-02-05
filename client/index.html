@@ -1,0 +1,110 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Downloadtin - Minimal</title>
+    <style>
+      :root{--bg:#0f1720;--card:#0b1220;--muted:#9aa4b2;--accent:#3b82f6}
+      html,body{height:100%}
+      body{font-family:Inter,Segoe UI,Arial;margin:0;padding:24px;background:linear-gradient(180deg,#071029, #0f1720);color:#e6eef8}
+      .container{max-width:980px;margin:0 auto}
+      header{display:flex;align-items:center;justify-content:space-between;margin-bottom:16px}
+      h1{margin:0;font-size:20px}
+      .panel{background:rgba(255,255,255,0.03);padding:12px;border-radius:10px;margin-bottom:12px}
+      label{display:inline-block;margin-right:8px;color:var(--muted)}
+      input[type=text]{background:transparent;border:1px solid rgba(255,255,255,0.06);padding:8px;border-radius:6px;color:inherit}
+      button{background:var(--accent);border:none;color:white;padding:8px 12px;border-radius:8px;cursor:pointer}
+      .grid{display:grid;grid-template-columns:1fr 360px;gap:12px}
+      .job-row{display:flex;align-items:center;justify-content:space-between;padding:8px;border-radius:8px;background:linear-gradient(180deg,rgba(255,255,255,0.02),transparent);margin-bottom:8px}
+      .progress{height:10px;background:#071826;border-radius:6px;overflow:hidden;flex:1;margin-left:12px;margin-right:12px}
+      .bar{height:100%;background:linear-gradient(90deg,var(--accent),#0ea5ff);width:0}
+      .meta{color:var(--muted);font-size:12px}
+      .history-item{padding:8px;border-radius:8px;background:rgba(255,255,255,0.02);margin-bottom:8px}
+    </style>
+  </head>
+  <body>
+    <div class="container" id="app">
+      <header>
+        <h1>Downloadtin (private)</h1>
+        <div><button @click="fetchHistory">Refresh</button></div>
+      </header>
+
+      <div class="grid">
+        <div>
+          <div class="panel">
+            <h3>Add Job</h3>
+            <div><label>Output: <input type="text" v-model="form.output" placeholder="optional"></label></div>
+            <div><label>URL: <input type="text" v-model="form.url" style="width:100%" placeholder="https://www.youtube.com/watch?v=..." autofocus></label></div>
+            <div style="margin-top:8px">
+              <label>Format:
+                <select v-model="form.format">
+                  <option value="mp4">MP4 (video)</option>
+                  <option value="mp3">MP3 (audio)</option>
+                </select>
+              </label>
+              <label style="margin-left:12px">Quality:
+                <select v-model="form.quality">
+                  <option value="360p">360p</option>
+                  <option value="480p">480p</option>
+                  <option value="720p">720p</option>
+                  <option value="1080p">1080p</option>
+                  <option value="best">Original / Best</option>
+                </select>
+              </label>
+            </div>
+            <div v-if="extractYouTubeId(form.url)" style="margin-top:8px">
+              <iframe width="100%" height="200" :src="'https://www.youtube.com/embed/' + extractYouTubeId(form.url)" frameborder="0" allowfullscreen></iframe>
+            </div>
+            <div><label>Start: <input type="text" v-model="form.start"></label> <label>End: <input type="text" v-model="form.end"></label></div>
+            <div style="margin-top:8px"><button @click="addLocal">Add</button> <button @click="submitAll">Submit Jobs</button></div>
+          </div>
+
+          <div class="panel">
+            <h3>Local Queue</h3>
+            <div v-if="queue.length===0" class="meta">No queued jobs</div>
+            <div v-for="(q,i) in queue" :key="i" class="job-row">
+              <div>
+                <div><strong>{{ q.output_filename }}</strong></div>
+                <div class="meta">{{ q.youtube_url }} • {{ q.start_time }} → {{ q.end_time }}</div>
+              </div>
+              <div><button @click="removeLocal(i)">Remove</button></div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="panel">
+            <h3>History</h3>
+            <div v-if="history.length===0" class="meta">No jobs yet</div>
+            <div v-for="job in history" :key="job.jobId" class="history-item">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <div>
+                  <strong>{{ job.output_filename || job.jobId }}</strong>
+                  <div class="meta">{{ job.youtube_url }} • {{ job.start_time }} → {{ job.end_time }} • {{ job.file ? (job.file.split('.').pop()).toUpperCase() : (job.format || 'mp4') }} • {{ job.quality || '' }}</div>
+                </div>
+                <div style="text-align:right">
+                  <div class="meta">{{ job.state }}</div>
+                  <div v-if="job.file"><a :href="job.file" download>Download</a></div>
+                  <div v-else-if="job.state==='downloading'"><button @click="cancelJob(job.jobId)">Cancel</button></div>
+                </div>
+              </div>
+              <div class="progress" style="margin-top:8px">
+                <div class="bar" :style="{width: (job.lastProgress && job.lastProgress.percent? Math.min(100, job.lastProgress.percent) : 0) + '%' }"></div>
+              </div>
+              <div class="meta" style="margin-top:6px">
+                <span v-if="job.lastProgress">{{ job.lastProgress.percent.toFixed(1) }}% • {{ job.lastProgress.speed }} • ETA {{ job.lastProgress.eta }}</span>
+                <span v-else>{{ job.error || '' }}</span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <script src="https://unpkg.com/vue@3/dist/vue.global.prod.js"></script>
+    <script src="https://cdn.socket.io/4.7.2/socket.io.min.js"></script>
+    <script src="script.js"></script>
+  </body>
+</html>

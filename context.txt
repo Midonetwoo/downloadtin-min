@@ -1,0 +1,115 @@
+You are helping me build a private personal web application.
+
+The application is a private website (not a public SaaS) that allows users to
+download and clip YouTube videos using yt-dlp and ffmpeg installed on the server.
+
+Tech stack:
+- Backend: Node.js with Express
+- WebSocket: Socket.IO
+- Frontend: HTML + JavaScript (optionally Vue)
+- yt-dlp and ffmpeg are available in system PATH
+
+Main features:
+
+1. Video Input & Batch Processing
+- The website provides a form where users can input multiple download jobs.
+- Each job contains:
+  - output_filename (string)
+  - youtube_url (string)
+  - start_time (HH:MM:SS)
+  - end_time (HH:MM:SS)
+
+2. YouTube Preview
+- When the user pastes a YouTube URL, the frontend immediately shows
+  a video preview using the YouTube embed iframe.
+- The preview is client-side only (no downloading yet).
+
+3. Job Queue System
+- Jobs are processed sequentially using a queue to avoid CPU overload.
+- Each job has a unique jobId.
+- Job states: pending, downloading, processing, done, cancelled, error.
+
+4. Download & Clipping
+- The backend runs yt-dlp with --download-sections to download only
+  the specified time range.
+- Output is merged into MP4 using ffmpeg.
+- Output files are stored in /downloads directory.
+
+Example command used internally:
+
+yt-dlp \
+--download-sections "*START-END" \
+-f "bv*+ba/b" \
+--merge-output-format mp4 \
+--progress-template "%(progress.downloaded_bytes)s/%(progress.total_bytes)s" \
+-o "downloads/OUTPUT_NAME.%(ext)s" \
+YOUTUBE_URL
+
+5. Progress Tracking
+- yt-dlp progress output is parsed in real-time.
+- Download progress percentage is calculated.
+- Progress updates are sent to the frontend using WebSocket.
+
+6. WebSocket Job Status
+- The backend emits WebSocket events:
+  - job_created
+  - job_progress
+  - job_completed
+  - job_error
+  - job_cancelled
+- Frontend listens and updates progress bars dynamically.
+
+7. Cancel Job
+- Users can cancel a running job.
+- Cancelling a job should:
+  - stop the yt-dlp process
+  - kill the ffmpeg process if running
+  - update job status to "cancelled"
+  - notify frontend via WebSocket
+
+8. Auto Cleanup
+- Old downloaded files are automatically deleted.
+- Cleanup runs periodically (e.g., every 24 hours).
+- Files older than a configurable duration (e.g., 24h or 48h) are removed.
+
+9. Security & Stability
+- Validate all user inputs.
+- Sanitize filenames.
+- Prevent command injection.
+- Limit concurrent jobs.
+- This is a private tool, not intended for public use.
+
+Output:
+- Each job produces one MP4 video.
+- The frontend provides a download link when finished.
+
+
+Progress Parser:
+Parse yt-dlp stdout to extract download progress percentage
+and emit it via WebSocket.
+
+Cancel Job:
+Implement a cancel job feature that kills the running yt-dlp process
+using its process id.
+
+Cleanup:
+Create a cleanup service that deletes files older than 24 hours
+from the downloads directory.
+
+YouTube Preview:
+Create a frontend feature that extracts the video ID from a YouTube URL
+and shows an embedded preview player.
+
+Sturctur project:
+/server
+  ├─ index.js
+  ├─ socket.js
+  ├─ routes/download.js
+  ├─ services/ytdlpService.js
+  ├─ services/jobQueue.js
+  ├─ services/cleanupService.js
+  └─ downloads/
+
+/client
+  ├─ index.html
+  ├─ script.js
